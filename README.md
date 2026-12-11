@@ -79,7 +79,28 @@ POST /api/plugins/fish-extra/config            { style?, sidebar?, proactive?, r
 GET  /api/plugins/fish-extra/state?channelId=
 ```
 
-插件自己的运行数据落 `%DSH_HOME%\.dsh\fish-soul-extra\`（`config.json` + `state.json` + `memories.jsonl`），纯 JSON；记忆正文始终在 fish-soul 的 `soul.db` 里。
+插件自己的运行数据落 `%USERPROFILE%\.dsh\fish-extra\`（设了 `DSH_HOME` 就跟着它走），里面有 `config.json` + `state.json` + `memories.jsonl`，纯 JSON；记忆正文始终在 fish-soul 的 `soul.db` 里。
+
+## 配置
+
+没有 schemastery 配置表（DSH 只接受 standard-schema，强塞会加载失败），所有键都是"缺了就用默认值"：
+
+```yaml
+# profile 的 cordis.patch.yml 里按 id 覆盖即可
+- id: fish-soul-extra
+  config:
+    style: normal          # cold | normal | clingy
+    sidebar: true          # 关掉只影响侧栏入口，设置页照旧
+    apiToken: ''           # 设了就要求 Authorization: Bearer <token>
+    proactive:
+      avgIntervalMinutes: 30
+      mode: adaptive       # fixed | adaptive
+      probability: 0.2
+      sleep: [{ from: 23, to: 8 }]
+```
+
+运行中改参数走 `POST /api/plugins/fish-extra/config` 或设置页，会写进 `config.json` 并立刻生效（不用重启）。
+
 
 ## 安装
 
