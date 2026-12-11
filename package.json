@@ -7,6 +7,9 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
     "./judge": "./lib/judge.js",
     "./pacer": "./lib/pacer.js",
     "./store": "./lib/store.js",
@@ -24,13 +27,15 @@
     "test": "node --test \"test/*.test.mjs\""
   },
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": []
+      "inject": ["slots"],
+      "external": ["react"]
     }
   },
   "keywords": [
