@@ -1,0 +1,8 @@
+# dsh-fish-soul-extra 组合包补丁：往 profile 里插一行插件。
+# 想改参数直接在 profile 的 cordis.patch.yml 里按 id: fish-soul-extra 覆盖 config。
+- insert:
+    - id: fish-soul-extra
+      name: 'dsh-fish-soul-extra'
+      config:
+        style: normal
+        sidebar: true
