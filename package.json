@@ -27,8 +27,11 @@
                                "platform":  "web",
                                "immediately":  true,
                                "inject":  [
-
-                                          ]
+                                              "slots"
+                                          ],
+                               "external":  [
+                                                "react"
+                                            ]
                            }
             },
     "keywords":  [
