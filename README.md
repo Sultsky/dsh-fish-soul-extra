@@ -119,6 +119,11 @@ GET  /api/plugins/fish-extra/state?channelId=
       mode: adaptive       # fixed | adaptive
       probability: 0.2
       sleep: [{ from: 23, to: 8 }]
+    ffmpegPath: ''          # 手动指定 ffmpeg；留空就按 lib/ffmpeg.js 的顺序自动找
+    ffmpegSearchRoots: []   # 额外要扫的目录（最多往下 3 层）
+    ranking:
+      halfLifeDays: 30      # 多久没碰过就掉一档
+      maxCore: 24           # 上限，超了按分数降回 3
 ```
 
 运行中改参数走 `POST /api/plugins/fish-extra/config` 或设置页，会写进 `config.json` 并立刻生效（不用重启）。
@@ -144,9 +149,32 @@ node apply.mjs --apply     # 写入前自动备份，node --check 失败自动�
 ## 验证
 
 ```bash
-npm test                     # 44 项：judge / pacer / store / soul-db / HTTP 集成 / 真机联调
-curl http://127.0.0.1:61387/api/plugins/fish-extra/health   # 端口换成你 DSH 的实际端口
+npm test                                  # 单测 + 补丁行为 + 真机联调（DSH 没开时真机部分自动跳过断言）
+FISH_LIVE=0 npm test                      # 只跑不依赖运行时的部分
+FISH_BASE_URL=http://127.0.0.1:58585 npm test   # 端口探测失败时手动指定
 ```
+
+三组用例：
+
+| 文件 | 验什么 | 依赖 |
+|---|---|---|
+| `test/{judge,pacer,store,soul-db,api,kb,toolgate}.test.mjs` | 判定打分、节奏概率、存储、迁移/重排/打标签、HTTP 契约 | 无 |
+| `test/patch-followup.test.mjs` | **直接对装好的 `dsh-fish-soul`** 跑追问链：挂链延迟落在 180~540s、群聊/主动开口不挂、主人回话取消、判"不追"就不发、第二次改收尾、到 `maxChain` 停、没装插件时退回原行为 | 需要补丁 |
+| `test/live-conversation.test.mjs` | **拿真实聊天当证据**：通道在线、插件健康且 ffmpeg 可发现、每条用户消息都有回复、回复里不泄漏 `【收尾】`/客服尾巴、新会话用的是 `fish-chat` 预设、`soul.db` 已迁移出标签列、hook 日志、出站流水、工具调用 | 需要 DSH 在跑 |
+
+`test/gateway-hook.test.mjs` 另外验证"装插件时高冷档位拦得住追问、换黏人档位就放行、没装插件时 fish-soul 照旧追问"。找不到 fish-soul 时这些文件自动跳过。
+
+### ffmpeg 自动发现
+
+B站/抖音抽帧要靠宿主的 `resolveFfmpeg()`，它只查环境变量 / `PATH` / winget / 剪映的 `<root>/<版本>/ffmpeg.exe`。剪映新版把二进制放在 `<root>/Apps/<版本>/ffmpeg.exe`（多一层 `Apps`），于是"机器上明明有 ffmpeg，抽帧还是失败"。
+
+本插件在 `apply()` 里只读探测一遍（`lib/ffmpeg.js`），命中后写 `process.env.FFMPEG_PATH`，宿主下一次解析就能用：
+
+```
+配置 ffmpegPath → 环境变量 FFMPEG_PATH → PATH → winget → 剪映/CapCut（新旧两种布局）→ 配置 ffmpegSearchRoots 里的目录
+```
+
+命中结果出现在 `/health` 的 `ffmpeg` 字段；真机实测：剪映自带那份 2.2 秒抽出 37 KB 九宫格（`BV1BFCazyEUu`，登录态 cookie 直取 720p）。
 
 `test/gateway-hook.test.mjs` 直接 import 装好的 `dsh-fish-soul/lib/gateway.js`，验证三件事：装插件时高冷档位拦得住追问、换黏人档位就放行、没装插件时 fish-soul 照旧追问（不会哑火）。找不到 fish-soul 时该文件自动跳过。
 
@@ -154,13 +182,14 @@ curl http://127.0.0.1:61387/api/plugins/fish-extra/health   # 端口换成你 DS
 
 | 项 | 状态 |
 |---|---|
-| 判定 / 节奏 / 分层记忆逻辑 | 已实现，单测 59 项全过 |
+| 判定 / 节奏 / 分层记忆逻辑 | 已实现，单测 + 补丁行为 + 真机联调共 84 项（其中 2 项要求"宿主里已是新代码"，重启后转绿） |
 | HTTP 层 + 设置页 + 侧栏可选 | 已实现，重启后可在 DSH 设置里看到 |
-| 与 fish-soul 追问链的接线 | 已接（补丁调 `decideFollowUp`），真机联调 3/3 通过 |
-| 改 `soul.db` 的重排/打标签 | 已实现，迁移幂等，锁定行不碰 |
+| 与 fish-soul 追问链的接线 | 已接（补丁调 `decideFollowUp`）；`test/patch-followup.test.mjs` 7/7 通过，覆盖挂链/取消/判不追/第二次收尾/maxChain/未装插件退化 |
+| ffmpeg 自动发现（B站/抖音抽帧） | 已实现，剪映新版 `Apps/<版本>` 布局也认得；真机抽出 37 KB 九宫格 |
+| 改 `soul.db` 的重排/打标签（`autoTag`） | 已实现：先用宿主记的 `emotion`/`kind`，再看正文里的词；只补空列不覆盖手写；`base_importance` 对扩展之后新建的行也会补齐 |
 | 工具门控（`fish_tools` + `when` 按需放行） | 已实现；需要配合 `tools.extraAllow` 放行名字 |
 | 知识库 RAG（`kb_search`） | 已实现，索引/检索/加载有测试；向量部分需配 `kb.embedding` |
-| 让 fish-soul 的 `recall` 把 feeling/meaning 念进上下文 | **未做**。上游 `soul-memory.js` 的提示词拼装不在本插件作用域内 |
+| 让 fish-soul 的 `recall` 把 feeling/meaning 念进上下文 | **未做**。上游 `soul-memory.js` 的提示词拼装不在本插件作用域内；目前标签只落在库里、管理页可读 |
 | 与 fish-soul 原生主动 tick（`life.js`）合并 | **未做**。本插件的 `planNextWake` 目前要外部调用，还没接管 `life.js` 的 15 分钟 tick |
 | 运行时注册轻预设（不靠补丁改 `chatPreset`） | **未做**。`agentPresets.register(definition)` 可用，但要先把入口模块的解析路径验证清楚 |
 

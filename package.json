@@ -1,6 +1,6 @@
 {
   "name": "dsh-fish-soul-extra",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "给 dsh-fish-soul 的可拔插外挂：追问判定、主动节奏、分层记忆、工具门控、可选知识库 RAG",
