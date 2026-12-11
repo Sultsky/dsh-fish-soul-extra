@@ -1,0 +1,44 @@
+{
+  "name": "dsh-fish-soul-extra",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "给 dsh-fish-soul 的可拔插外挂：追问判定、主动节奏、分层记忆、工具门控、可选知识库 RAG",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./judge": "./lib/judge.js",
+    "./pacer": "./lib/pacer.js",
+    "./store": "./lib/store.js",
+    "./soul-db": "./lib/soul-db.js",
+    "./toolgate": "./lib/toolgate.js",
+    "./kb": "./lib/kb.js"
+  },
+  "files": [
+    "lib/",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-fish-soul",
+    "companion",
+    "agent"
+  ],
+  "license": "MIT"
+}
